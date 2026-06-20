@@ -1,26 +1,434 @@
 @import "tailwindcss";
 
+/* ============================================
+   KOMUKUNA CONNECT CRM - Design System
+   Brand: Komukuna Studio
+   Colors: Purple + Pink + Dark
+   Typography: Poppins
+   ============================================ */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Brand Colors - Komukuna Purple */
+  --purple-50: #f7f3fd;
+  --purple-100: #ece4f9;
+  --purple-200: #d8c4f2;
+  --purple-300: #be9ee8;
+  --purple-400: #9e6fdb;
+  --purple-500: #8141cd;
+  --purple-600: #6b2cc4;
+  --purple-700: #581fa8;
+  --purple-800: #491a8c;
+  --purple-900: #3b166d;
+
+  /* Brand Colors - Komukuna Pink */
+  --pink-50: #fdf2f6;
+  --pink-100: #fce7ef;
+  --pink-200: #fbc0d4;
+  --pink-300: #f694b2;
+  --pink-400: #f06891;
+  --pink-500: #e4628e;
+  --pink-600: #cb3d6d;
+  --pink-700: #aa2a53;
+
+  /* Semantic Colors - Light Mode */
+  --background: #FCFBFE;
+  --foreground: #120A1E;
+  --card: #ffffff;
+  --card-foreground: #120A1E;
+  --popover: #ffffff;
+  --popover-foreground: #120A1E;
+  --primary: #6b2cc4;
+  --primary-foreground: #ffffff;
+  --secondary: #f7f3fd;
+  --secondary-foreground: #581fa8;
+  --muted: #f2edf9;
+  --muted-foreground: #6b7280;
+  --accent: #e4628e;
+  --accent-foreground: #ffffff;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #e6dfef;
+  --input: #ffffff;
+  --ring: #e4628e;
+  --success: #10b981;
+  --warning: #f59e0b;
+
+  --sidebar-bg: #280e4d;
+  --sidebar-fg: #f7f3fd;
+  --sidebar-muted: #3a166a;
+  --sidebar-accent: #e4628e;
+  --sidebar-border: #3a166a;
+
+  --radius: 0.75rem;
+  --radius-sm: 0.5rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.5rem;
+}
+
+.dark {
+  --background: #0E0916;
+  --foreground: #f7f3fd;
+  --card: #181124;
+  --card-foreground: #f7f3fd;
+  --popover: #181124;
+  --popover-foreground: #f7f3fd;
+  --primary: #8141cd;
+  --primary-foreground: #ffffff;
+  --secondary: #280e4d;
+  --secondary-foreground: #d8c4f2;
+  --muted: #221736;
+  --muted-foreground: #9ca3af;
+  --accent: #f06891;
+  --accent-foreground: #ffffff;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #2d1d46;
+  --input: #181124;
+  --ring: #e4628e;
+  --success: #10b981;
+  --warning: #f59e0b;
+
+  --sidebar-bg: #0b0512;
+  --sidebar-fg: #f7f3fd;
+  --sidebar-muted: #181124;
+  --sidebar-accent: #e4628e;
+  --sidebar-border: #221736;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-sidebar-bg: var(--sidebar-bg);
+  --color-sidebar-fg: var(--sidebar-fg);
+  --color-sidebar-muted: var(--sidebar-muted);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+  --font-sans: 'Poppins', sans-serif;
+
+  /* Animation durations */
+  --animate-fade-in: fade-in 0.5s ease-out;
+  --animate-slide-up: slide-up 0.5s ease-out;
+  --animate-slide-down: slide-down 0.3s ease-out;
+  --animate-slide-left: slide-left 0.3s ease-out;
+  --animate-scale-in: scale-in 0.3s ease-out;
+  --animate-pulse-glow: pulse-glow 2s infinite;
+  --animate-shimmer: shimmer 2s infinite;
+  --animate-count-up: count-up 1s ease-out;
+  --animate-bounce-subtle: bounce-subtle 0.6s ease-out;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* ============================================
+   BASE STYLES
+   ============================================ */
+
+* {
+  border-color: var(--border);
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: 'Poppins', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* ============================================
+   SCROLLBAR STYLES
+   ============================================ */
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted-foreground);
+}
+
+/* ============================================
+   ANIMATIONS
+   ============================================ */
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slide-down {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes slide-left {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes scale-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(139, 92, 246, 0); }
+  50% { box-shadow: 0 0 20px 4px rgba(139, 92, 246, 0.15); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes count-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes bounce-subtle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+/* ============================================
+   GRADIENT UTILITIES
+   ============================================ */
+
+.gradient-primary {
+  background: linear-gradient(135deg, var(--purple-700) 0%, var(--pink-500) 100%);
+}
+
+.gradient-primary-subtle {
+  background: linear-gradient(135deg, var(--purple-50) 0%, var(--pink-50) 100%);
+}
+
+.dark .gradient-primary-subtle {
+  background: linear-gradient(135deg, rgba(88, 31, 168, 0.1) 0%, rgba(228, 98, 142, 0.1) 100%);
+}
+
+.gradient-card {
+  background: linear-gradient(135deg, rgba(107, 44, 196, 0.03) 0%, rgba(228, 98, 142, 0.03) 100%);
+}
+
+.dark .gradient-card {
+  background: linear-gradient(135deg, rgba(107, 44, 196, 0.05) 0%, rgba(228, 98, 142, 0.05) 100%);
+}
+
+.gradient-text {
+  background: linear-gradient(135deg, var(--purple-600) 0%, var(--pink-500) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* ============================================
+   GLASS MORPHISM
+   ============================================ */
+
+.glass {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(230, 223, 239, 0.8);
+}
+
+.dark .glass {
+  background: rgba(24, 17, 36, 0.95);
+  border: 1px solid rgba(45, 29, 70, 0.8);
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.98);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(230, 223, 239, 0.8);
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 24px -8px rgba(107, 44, 196, 0.06);
+}
+
+.dark .glass-card {
+  background: rgba(24, 17, 36, 0.95);
+  border: 1px solid rgba(45, 29, 70, 0.8);
+  box-shadow: 0 4px 24px -8px rgba(0, 0, 0, 0.5);
+}
+
+.glass-card:hover {
+  border-color: rgba(107, 44, 196, 0.3);
+  box-shadow: 0 8px 32px rgba(107, 44, 196, 0.12);
+  transform: translateY(-2px);
+}
+
+/* ============================================
+   COMPONENT PATTERNS
+   ============================================ */
+
+.stat-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 120px;
+  height: 120px;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.08) 0%, rgba(236, 72, 153, 0.08) 100%);
+  border-radius: 50%;
+  transform: translate(30px, -30px);
+}
+
+.sidebar-nav-item {
+  position: relative;
+  transition: all 0.2s ease;
+}
+
+.sidebar-nav-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 0;
+  background: linear-gradient(180deg, var(--purple-500) 0%, var(--pink-500) 100%);
+  border-radius: 0 4px 4px 0;
+  transition: height 0.2s ease;
+}
+
+.sidebar-nav-item.active::before,
+.sidebar-nav-item:hover::before {
+  height: 60%;
+}
+
+.sidebar-nav-item.active {
+  background: rgba(228, 98, 142, 0.15);
+  color: var(--pink-400);
+}
+
+/* ============================================
+   INPUT FOCUS RINGS
+   ============================================ */
+
+.input-focus {
+  transition: all 0.2s ease;
+  background-color: var(--input);
+}
+
+.input-focus:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(228, 98, 142, 0.2);
+}
+
+/* ============================================
+   STATUS BADGE COLORS
+   ============================================ */
+
+.status-pending {
+  background-color: rgba(245, 158, 11, 0.1);
+  color: #d97706;
+  border: 1px solid rgba(245, 158, 11, 0.2);
+}
+
+.status-processing {
+  background-color: rgba(59, 130, 246, 0.1);
+  color: #2563eb;
+  border: 1px solid rgba(59, 130, 246, 0.2);
+}
+
+.status-completed {
+  background-color: rgba(16, 185, 129, 0.1);
+  color: #059669;
+  border: 1px solid rgba(16, 185, 129, 0.2);
+}
+
+.status-skip {
+  background-color: rgba(107, 114, 128, 0.1);
+  color: #4b5563;
+  border: 1px solid rgba(107, 114, 128, 0.2);
+}
+
+.status-blacklist {
+  background-color: rgba(239, 68, 68, 0.1);
+  color: #dc2626;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+.status-draft {
+  background-color: rgba(156, 163, 175, 0.1);
+  color: #6b7280;
+  border: 1px solid rgba(156, 163, 175, 0.2);
+}
+
+.status-active {
+  background-color: rgba(139, 92, 246, 0.1);
+  color: #7c3aed;
+  border: 1px solid rgba(139, 92, 246, 0.2);
+}
+
+.status-cancelled {
+  background-color: rgba(239, 68, 68, 0.1);
+  color: #dc2626;
+  border: 1px solid rgba(239, 68, 68, 0.2);
+}
+
+/* ============================================
+   RESPONSIVE HELPERS
+   ============================================ */
+
+@media (max-width: 768px) {
+  .sidebar-wrapper {
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+    position: fixed;
+    z-index: 50;
+  }
+
+  .sidebar-wrapper.open {
+    transform: translateX(0);
+  }
 }
