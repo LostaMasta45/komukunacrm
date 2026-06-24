@@ -119,6 +119,7 @@ export interface Campaign {
   branch?: Branch;
   creator?: User;
   batches?: CampaignBatch[];
+  template?: Template;
 }
 
 export interface CampaignBatch {

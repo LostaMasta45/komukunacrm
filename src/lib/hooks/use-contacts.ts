@@ -14,6 +14,7 @@ interface ContactFilters {
   tagIds?: string[];
   page?: number;
   pageSize?: number;
+  sortBy?: 'newest' | 'oldest' | 'name_asc' | 'name_desc';
 }
 
 export function useContacts(filters: ContactFilters = {}) {
@@ -27,13 +28,22 @@ export function useContacts(filters: ContactFilters = {}) {
       let query = supabase
         .from('contacts')
         .select('*, branch:branches(*), contact_tags(*, tag:tags(*))', { count: 'exact' })
-        .order('created_at', { ascending: false })
         .range(from, to);
 
       if (branchId) query = query.eq('branch_id', branchId);
       if (status) query = query.eq('status', status);
       if (search) {
         query = query.or(`full_name.ilike.%${search}%,phone.ilike.%${search}%`);
+      }
+
+      if (filters.sortBy === 'name_asc') {
+        query = query.order('full_name', { ascending: true });
+      } else if (filters.sortBy === 'name_desc') {
+        query = query.order('full_name', { ascending: false });
+      } else if (filters.sortBy === 'oldest') {
+        query = query.order('created_at', { ascending: true });
+      } else {
+        query = query.order('created_at', { ascending: false });
       }
 
       const { data, error, count } = await query;
@@ -164,40 +174,72 @@ export function useImportContacts() {
       let skipped = 0;
       let updated = 0;
 
-      for (const contact of contacts) {
-        // Check for existing
-        const { data: existing } = await supabase
-          .from('contacts')
-          .select('id')
-          .eq('phone', contact.phone)
-          .eq('branch_id', branchId)
-          .single();
+      // Filter duplicate phones within the imported file itself
+      const uniqueContactsMap = new Map<string, { full_name: string; phone: string }>();
+      for (const c of contacts) {
+        uniqueContactsMap.set(c.phone, c);
+      }
+      const uniqueContacts = Array.from(uniqueContactsMap.values());
+      skipped += contacts.length - uniqueContacts.length; // Count intra-file duplicates as skipped
 
-        if (existing) {
-          if (duplicateAction === 'skip') {
-            skipped++;
-            continue;
-          } else if (duplicateAction === 'update') {
-            await supabase
-              .from('contacts')
-              .update({ full_name: contact.full_name })
-              .eq('id', existing.id);
-            updated++;
-          } else if (duplicateAction === 'replace') {
-            await supabase
-              .from('contacts')
-              .update({ full_name: contact.full_name, status: 'pending' })
-              .eq('id', existing.id);
-            updated++;
+      const chunkSize = 1000;
+      for (let i = 0; i < uniqueContacts.length; i += chunkSize) {
+        const chunk = uniqueContacts.slice(i, i + chunkSize);
+
+        // Find existing phones in this chunk
+        const { data: existingData } = await supabase
+          .from('contacts')
+          .select('id, phone')
+          .eq('branch_id', branchId)
+          .in('phone', chunk.map((c) => c.phone));
+
+        const existingPhones = new Set(existingData?.map((c) => c.phone) || []);
+        
+        const toInsert = [];
+        const toUpdate = [];
+
+        for (const c of chunk) {
+          if (existingPhones.has(c.phone)) {
+            if (duplicateAction === 'skip') {
+              skipped++;
+            } else {
+              const existingRecord = existingData?.find((ed) => ed.phone === c.phone);
+              if (existingRecord) {
+                toUpdate.push({
+                  id: existingRecord.id,
+                  full_name: c.full_name,
+                  ...(duplicateAction === 'replace' ? { status: 'pending' } : {}),
+                });
+              }
+            }
+          } else {
+            toInsert.push({
+              full_name: c.full_name,
+              phone: c.phone,
+              branch_id: branchId,
+              status: 'pending',
+            });
           }
-        } else {
-          await supabase.from('contacts').insert({
-            full_name: contact.full_name,
-            phone: contact.phone,
-            branch_id: branchId,
-            status: 'pending',
+        }
+
+        // Batch insert new contacts
+        if (toInsert.length > 0) {
+          const { error } = await supabase.from('contacts').insert(toInsert);
+          if (error) throw error;
+          imported += toInsert.length;
+        }
+
+        // Process updates concurrently
+        if (toUpdate.length > 0) {
+          const updatePromises = toUpdate.map((u) => {
+            const updatePayload = {
+              full_name: u.full_name,
+              ...(u.status ? { status: u.status } : {}),
+            };
+            return supabase.from('contacts').update(updatePayload).eq('id', u.id);
           });
-          imported++;
+          await Promise.all(updatePromises);
+          updated += toUpdate.length;
         }
       }
 

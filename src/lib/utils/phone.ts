@@ -7,8 +7,13 @@
  * Normalize an Indonesian phone number to international format (628xxx)
  */
 export function normalizePhoneNumber(phone: string): string {
+  if (!phone) return '';
+  
+  // Extract the first number if multiple numbers are joined by separators like ':::', ',', '/', '|'
+  const firstPhone = phone.split(/:::|,|\/|\|/)[0];
+
   // Remove all non-digit characters
-  let cleaned = phone.replace(/[^0-9]/g, '');
+  let cleaned = firstPhone.replace(/[^0-9]/g, '');
 
   // Remove leading zeros if starting with 08
   if (cleaned.startsWith('08')) {

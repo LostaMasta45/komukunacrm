@@ -8,6 +8,7 @@ import { useCreateCampaign } from '@/lib/hooks/use-campaigns';
 import { useAuth } from '@/lib/hooks/use-auth';
 import { CAMPAIGN_TYPE_LABELS } from '@/types/database';
 import type { CampaignType } from '@/types/database';
+import { useTemplates } from '@/lib/hooks/use-templates';
 import { toast } from 'sonner';
 
 export default function CreateCampaignPage() {
@@ -19,9 +20,13 @@ export default function CreateCampaignPage() {
     name: '',
     description: '',
     type: 'custom' as CampaignType,
+    template_id: '',
     startDate: '',
     endDate: '',
   });
+
+  const { data: templates } = useTemplates({ branchId: branch?.id });
+  const availableTemplates = templates?.filter(t => t.type === form.type) || [];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,6 +38,7 @@ export default function CreateCampaignPage() {
         description: form.description || null,
         type: form.type,
         branch_id: branch.id,
+        template_id: form.template_id || null,
         start_date: form.startDate || null,
         end_date: form.endDate || null,
         status: 'draft',
@@ -98,6 +104,30 @@ export default function CreateCampaignPage() {
                 </button>
               ))}
             </div>
+          </div>
+
+          {/* Template */}
+          <div>
+            <label className="block text-sm font-medium text-foreground mb-1.5">
+              Template Pesan
+            </label>
+            <select
+              value={form.template_id}
+              onChange={(e) => setForm({ ...form, template_id: e.target.value })}
+              className="w-full px-4 py-2.5 bg-muted/50 border border-border rounded-xl text-sm input-focus appearance-none"
+            >
+              <option value="">-- Pilih Template Pesan --</option>
+              {availableTemplates.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {template.name}
+                </option>
+              ))}
+            </select>
+            {availableTemplates.length === 0 && (
+              <p className="text-xs text-muted-foreground mt-1.5">
+                Belum ada template untuk jenis campaign ini. Super Admin perlu membuatnya terlebih dahulu di menu Template.
+              </p>
+            )}
           </div>
 
           {/* Description */}

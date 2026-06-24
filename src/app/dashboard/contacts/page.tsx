@@ -5,7 +5,7 @@ import Link from 'next/link';
 import {
   Search, Plus, Upload, Download, Filter,
   MoreHorizontal, Eye, Edit2, ShieldBan,
-  ChevronLeft, ChevronRight, Users
+  ChevronLeft, ChevronRight, Users, ArrowUpDown
 } from 'lucide-react';
 import { useContacts } from '@/lib/hooks/use-contacts';
 import { useAuth } from '@/lib/hooks/use-auth';
@@ -28,6 +28,7 @@ export default function ContactsPage() {
   const { branch, isSuperAdmin } = useAuth();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<ContactStatus | ''>('');
+  const [sortBy, setSortBy] = useState<'newest' | 'oldest' | 'name_asc' | 'name_desc'>('newest');
   const [page, setPage] = useState(1);
   const [activeMenu, setActiveMenu] = useState<string | null>(null);
   const pageSize = 20;
@@ -36,6 +37,7 @@ export default function ContactsPage() {
     branchId: isSuperAdmin ? undefined : branch?.id,
     status: statusFilter || undefined,
     search: search || undefined,
+    sortBy,
     page,
     pageSize,
   });
@@ -105,6 +107,19 @@ export default function ContactsPage() {
               {statusOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
               ))}
+            </select>
+          </div>
+          <div className="relative">
+            <ArrowUpDown className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <select
+              value={sortBy}
+              onChange={(e) => { setSortBy(e.target.value as any); setPage(1); }}
+              className="pl-9 pr-8 py-2.5 bg-muted/50 border border-border rounded-xl text-sm appearance-none cursor-pointer input-focus min-w-[160px]"
+            >
+              <option value="newest">Terbaru Ditambahkan</option>
+              <option value="oldest">Terlama Ditambahkan</option>
+              <option value="name_asc">Nama (A-Z)</option>
+              <option value="name_desc">Nama (Z-A)</option>
             </select>
           </div>
         </div>

@@ -31,9 +31,8 @@ export interface ParseResult {
 export function parseCSV(file: File): Promise<ParseResult> {
   return new Promise((resolve, reject) => {
     Papa.parse(file, {
-      header: true,
+      header: false,
       skipEmptyLines: true,
-      transformHeader: (header: string) => header.trim().toLowerCase(),
       complete: (results) => {
         const contacts: ParsedContact[] = [];
         const errors: string[] = [];
@@ -41,11 +40,32 @@ export function parseCSV(file: File): Promise<ParseResult> {
         let duplicateCount = 0;
 
         for (let i = 0; i < results.data.length; i++) {
-          const row = results.data[i] as Record<string, string>;
-          const rawName = row['nama'] || row['name'] || row['nama lengkap'] || '';
-          const rawPhone = row['nomorwa'] || row['phone'] || row['nomor'] || row['wa'] || row['telepon'] || '';
+          const row = results.data[i] as string[];
+          
+          if (!row || row.length === 0) continue;
 
-          if (!rawName && !rawPhone) continue;
+          // Cek apakah baris pertama adalah header
+          if (
+            i === 0 &&
+            (row[0]?.toLowerCase().includes('nama') ||
+             row[0]?.toLowerCase().includes('name') ||
+             row[1]?.toLowerCase().includes('nomor') ||
+             row[1]?.toLowerCase().includes('phone') ||
+             row[1]?.toLowerCase().includes('wa'))
+          ) {
+            continue;
+          }
+
+          let rawName = row[0] || '';
+          const rawPhone = row[1] || '';
+
+          // Jika kolom A kosong dan kolom B juga kosong
+          if (!rawName.trim() && !rawPhone.trim()) continue;
+
+          // Jika kolom A kosong tapi ada nomor WA, beri nama default
+          if (!rawName.trim() && rawPhone.trim()) {
+            rawName = 'Customer';
+          }
 
           const name = rawName.trim();
           const normalizedPhone = normalizePhoneNumber(rawPhone);
@@ -53,10 +73,10 @@ export function parseCSV(file: File): Promise<ParseResult> {
           const isDuplicate = phoneSet.has(normalizedPhone);
 
           if (!name) {
-            errors.push(`Baris ${i + 2}: Nama kosong`);
+            errors.push(`Baris ${i + 1}: Nama kosong`);
           }
           if (!isValid) {
-            errors.push(`Baris ${i + 2}: Nomor "${rawPhone}" tidak valid`);
+            errors.push(`Baris ${i + 1}: Nomor "${rawPhone}" tidak valid`);
           }
           if (isDuplicate) {
             duplicateCount++;

@@ -18,27 +18,32 @@ const gradientStyles = {
   purple: {
     iconBg: 'bg-purple-500/10',
     iconColor: 'text-purple-500',
-    glow: 'shadow-purple-500/5',
+    glow: 'shadow-purple-500/10 hover:shadow-purple-500/20',
+    ornament: 'from-purple-500/10 to-pink-500/10',
   },
   pink: {
     iconBg: 'bg-pink-500/10',
     iconColor: 'text-pink-500',
-    glow: 'shadow-pink-500/5',
+    glow: 'shadow-pink-500/10 hover:shadow-pink-500/20',
+    ornament: 'from-pink-500/10 to-rose-500/10',
   },
   green: {
     iconBg: 'bg-emerald-500/10',
     iconColor: 'text-emerald-500',
-    glow: 'shadow-emerald-500/5',
+    glow: 'shadow-emerald-500/10 hover:shadow-emerald-500/20',
+    ornament: 'from-emerald-500/10 to-teal-500/10',
   },
   blue: {
     iconBg: 'bg-blue-500/10',
     iconColor: 'text-blue-500',
-    glow: 'shadow-blue-500/5',
+    glow: 'shadow-blue-500/10 hover:shadow-blue-500/20',
+    ornament: 'from-blue-500/10 to-cyan-500/10',
   },
   amber: {
     iconBg: 'bg-amber-500/10',
     iconColor: 'text-amber-500',
-    glow: 'shadow-amber-500/5',
+    glow: 'shadow-amber-500/10 hover:shadow-amber-500/20',
+    ornament: 'from-amber-500/10 to-orange-500/10',
   },
 };
 
@@ -97,36 +102,42 @@ export function StatCard({
     <div
       ref={ref}
       className={cn(
-        'stat-card glass-card rounded-2xl p-5 transition-all duration-500',
+        'group relative overflow-hidden glass-card rounded-2xl p-5 transition-all duration-500',
         isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4',
-        `shadow-lg ${style.glow}`
+        `shadow-lg hover:-translate-y-1 ${style.glow}`
       )}
     >
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
-            {title}
-          </p>
-          <p className="text-3xl font-bold text-foreground mt-1.5 tabular-nums">
+      {/* Dynamic Background Ornament */}
+      <div className={cn(
+        'absolute -top-12 -right-12 w-32 h-32 rounded-full blur-2xl opacity-60 transition-transform duration-700 group-hover:scale-150',
+        'bg-gradient-to-br', style.ornament
+      )} />
+
+      <div className="relative z-10 flex flex-col gap-3">
+        <div className={cn('w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded-xl shrink-0', style.iconBg)}>
+          <Icon className={cn('w-5 h-5 sm:w-6 sm:h-6', style.iconColor)} />
+        </div>
+
+        <div className="min-w-0 mt-1">
+          <p className="text-2xl sm:text-3xl font-bold text-foreground tabular-nums tracking-tight truncate">
             {displayValue.toLocaleString('id-ID')}
           </p>
+          <p className="text-[10px] sm:text-xs font-medium text-muted-foreground uppercase tracking-wider mt-1 truncate" title={title}>
+            {title}
+          </p>
           {description && (
-            <p className="text-xs text-muted-foreground mt-1">{description}</p>
+            <p className="text-[10px] sm:text-xs text-muted-foreground mt-1 truncate" title={description}>{description}</p>
           )}
           {trend && (
             <div className={cn(
-              'flex items-center gap-1 mt-2 text-xs font-medium',
+              'flex items-center gap-1 mt-2 text-[10px] sm:text-xs font-medium',
               trend.isPositive ? 'text-emerald-500' : 'text-red-500'
             )}>
               <span>{trend.isPositive ? '↑' : '↓'}</span>
               <span>{trend.value}%</span>
-              <span className="text-muted-foreground">vs kemarin</span>
+              <span className="text-muted-foreground truncate">vs kemarin</span>
             </div>
           )}
-        </div>
-
-        <div className={cn('p-3 rounded-xl', style.iconBg)}>
-          <Icon className={cn('w-5 h-5', style.iconColor)} />
         </div>
       </div>
     </div>

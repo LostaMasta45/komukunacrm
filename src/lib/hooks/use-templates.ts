@@ -25,7 +25,7 @@ export function useTemplates(filters: TemplateFilters = {}) {
         .eq('is_active', true)
         .order('created_at', { ascending: false });
 
-      if (branchId) query = query.eq('branch_id', branchId);
+      if (branchId) query = query.or(`branch_id.eq.${branchId},branch_id.is.null`);
       if (type) query = query.eq('type', type);
       if (search) query = query.ilike('name', `%${search}%`);
 

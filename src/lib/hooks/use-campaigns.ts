@@ -53,7 +53,22 @@ export function useCampaign(id: string) {
         .single();
 
       if (error) throw error;
-      return data as Campaign;
+      
+      const campaign = data as Campaign;
+      
+      if (campaign.template_id) {
+        const { data: template } = await supabase
+          .from('templates')
+          .select('*')
+          .eq('id', campaign.template_id)
+          .single();
+          
+        if (template) {
+          campaign.template = template;
+        }
+      }
+      
+      return campaign;
     },
     enabled: !!id,
   });
@@ -116,6 +131,30 @@ export function useUpdateCampaign() {
   });
 }
 
+export function useDeleteCampaign() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const { error } = await supabase
+        .from('campaigns')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+
+      await logActivity({
+        action: 'delete_campaign',
+        module: 'campaigns',
+        campaignId: id,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+    },
+  });
+}
+
 export function useGenerateBatch() {
   const queryClient = useQueryClient();
 
@@ -123,10 +162,12 @@ export function useGenerateBatch() {
     mutationFn: async ({
       campaignId,
       batchSize,
+      sortBy = 'oldest_uncontacted',
       filters,
     }: {
       campaignId: string;
       batchSize: number;
+      sortBy?: 'oldest_uncontacted' | 'newest' | 'random';
       filters?: {
         tags?: string[];
         status?: ContactStatus;
@@ -155,8 +196,17 @@ export function useGenerateBatch() {
         .from('contacts')
         .select('id')
         .eq('branch_id', campaign.branch_id)
-        .neq('status', 'blacklist')
-        .limit(batchSize);
+        .neq('status', 'blacklist');
+
+      if (sortBy === 'oldest_uncontacted') {
+        contactQuery = contactQuery.order('last_contacted', { ascending: true, nullsFirst: true });
+      } else if (sortBy === 'newest') {
+        contactQuery = contactQuery.order('created_at', { ascending: false });
+      }
+
+      if (sortBy !== 'random') {
+        contactQuery = contactQuery.limit(batchSize);
+      }
 
       if (excludeIds.length > 0) {
         contactQuery = contactQuery.not('id', 'in', `(${excludeIds.join(',')})`);
@@ -170,9 +220,14 @@ export function useGenerateBatch() {
         contactQuery = contactQuery.is('last_contacted', null);
       }
 
-      const { data: contacts, error: contactError } = await contactQuery;
+      const { data: fetchedContacts, error: contactError } = await contactQuery;
       if (contactError) throw contactError;
-      if (!contacts || contacts.length === 0) throw new Error('Tidak ada kontak yang tersedia');
+      if (!fetchedContacts || fetchedContacts.length === 0) throw new Error('Tidak ada kontak yang tersedia');
+
+      let contacts = fetchedContacts;
+      if (sortBy === 'random') {
+        contacts = contacts.sort(() => 0.5 - Math.random()).slice(0, batchSize);
+      }
 
       // Get next batch number
       const { count } = await supabase
@@ -210,10 +265,16 @@ export function useGenerateBatch() {
       if (bcError) throw bcError;
 
       // Update campaign target count
+      const { data: currentCampaign } = await supabase
+        .from('campaigns')
+        .select('target_count')
+        .eq('id', campaignId)
+        .single();
+
       await supabase
         .from('campaigns')
         .update({
-          target_count: (count || 0) * batchSize + contacts.length,
+          target_count: (currentCampaign?.target_count || 0) + contacts.length,
           status: 'active',
         })
         .eq('id', campaignId);
@@ -229,6 +290,40 @@ export function useGenerateBatch() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      queryClient.invalidateQueries({ queryKey: ['batches'] });
+    },
+  });
+}
+
+export function useDeleteBatch() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async ({ id, campaignId, size }: { id: string; campaignId: string; size: number }) => {
+      const { error } = await supabase
+        .from('campaign_batches')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+
+      // Update campaign target count
+      const { data: currentCampaign } = await supabase
+        .from('campaigns')
+        .select('target_count')
+        .eq('id', campaignId)
+        .single();
+
+      await supabase
+        .from('campaigns')
+        .update({
+          target_count: Math.max(0, (currentCampaign?.target_count || 0) - size),
+        })
+        .eq('id', campaignId);
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+      queryClient.invalidateQueries({ queryKey: ['campaign', variables.campaignId] });
       queryClient.invalidateQueries({ queryKey: ['batches'] });
     },
   });
@@ -304,6 +399,57 @@ export function useUpdateBatchContact() {
       }
 
       return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['batch-contacts'] });
+      queryClient.invalidateQueries({ queryKey: ['contacts'] });
+      queryClient.invalidateQueries({ queryKey: ['campaigns'] });
+    },
+  });
+}
+
+export function useBulkUpdateBatchContacts() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (updatesList: {
+      id: string;
+      status?: string;
+      response?: string;
+      wa_link?: string;
+      message_text?: string;
+      copied_at?: string;
+      completed_at?: string;
+      contact_id: string;
+    }[]) => {
+      // Execute all updates in parallel
+      const results = await Promise.all(
+        updatesList.map(async (updates) => {
+          const { id, contact_id, ...updateFields } = updates;
+          const { data, error } = await supabase
+            .from('batch_contacts')
+            .update(updateFields)
+            .eq('id', id)
+            .select('*')
+            .single();
+            
+          if (error) throw error;
+          
+          if (updateFields.status === 'completed' || updateFields.status === 'processing') {
+            await supabase
+              .from('contacts')
+              .update({
+                status: updateFields.status,
+                last_contacted: new Date().toISOString(),
+                last_response: updateFields.response || null,
+              })
+              .eq('id', contact_id);
+          }
+          return data;
+        })
+      );
+      
+      return results;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['batch-contacts'] });

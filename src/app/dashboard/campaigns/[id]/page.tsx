@@ -1,12 +1,13 @@
 'use client';
 
 import { use, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
   ArrowLeft, Layers, Plus, Users, CheckCircle2,
-  Clock, BarChart3, Loader2, ChevronRight
+  Clock, BarChart3, Loader2, ChevronRight, Pencil, Trash2
 } from 'lucide-react';
-import { useCampaign, useGenerateBatch } from '@/lib/hooks/use-campaigns';
+import { useCampaign, useGenerateBatch, useDeleteCampaign, useDeleteBatch } from '@/lib/hooks/use-campaigns';
 import { StatusBadge } from '@/components/common/status-badge';
 import { CAMPAIGN_TYPE_LABELS } from '@/types/database';
 import { toast } from 'sonner';
@@ -14,10 +15,14 @@ import { toast } from 'sonner';
 const BATCH_SIZES = [10, 20, 50, 100];
 
 export default function CampaignDetailPage({ params }: { params: Promise<{ id: string }> }) {
+  const router = useRouter();
   const { id } = use(params);
   const { data: campaign, isLoading } = useCampaign(id);
   const generateBatch = useGenerateBatch();
+  const deleteCampaign = useDeleteCampaign();
+  const deleteBatch = useDeleteBatch();
   const [selectedBatchSize, setSelectedBatchSize] = useState(20);
+  const [selectedSortBy, setSelectedSortBy] = useState<'oldest_uncontacted' | 'newest' | 'random'>('oldest_uncontacted');
   const [showBatchModal, setShowBatchModal] = useState(false);
 
   const handleGenerateBatch = async () => {
@@ -25,13 +30,39 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
       await generateBatch.mutateAsync({
         campaignId: id,
         batchSize: selectedBatchSize,
+        sortBy: selectedSortBy,
       });
       toast.success('Batch berhasil dibuat!');
       setShowBatchModal(false);
-    } catch (error) {
+    } catch (error: any) {
       toast.error('Gagal membuat batch', {
-        description: error instanceof Error ? error.message : 'Terjadi kesalahan',
+        description: error instanceof Error ? error.message : error?.message || 'Terjadi kesalahan',
       });
+      setShowBatchModal(false);
+    }
+  };
+
+  const handleDeleteCampaign = async () => {
+    if (confirm('Yakin ingin menghapus campaign ini? Semua batch dan progress akan terhapus juga.')) {
+      try {
+        await deleteCampaign.mutateAsync(id);
+        toast.success('Campaign berhasil dihapus');
+        router.push('/dashboard/campaigns');
+      } catch (error) {
+        toast.error('Gagal menghapus campaign');
+      }
+    }
+  };
+
+  const handleDeleteBatch = async (e: React.MouseEvent, batchId: string, size: number) => {
+    e.preventDefault(); // Prevent link click
+    if (confirm('Yakin ingin menghapus batch ini? Kontak di dalamnya akan kembali masuk antrean.')) {
+      try {
+        await deleteBatch.mutateAsync({ id: batchId, campaignId: id, size });
+        toast.success('Batch berhasil dihapus');
+      } catch (error) {
+        toast.error('Gagal menghapus batch');
+      }
     }
   };
 
@@ -64,7 +95,24 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
             <p className="text-sm text-muted-foreground">{CAMPAIGN_TYPE_LABELS[campaign.type]}</p>
           </div>
         </div>
-        <StatusBadge status={campaign.status} size="md" />
+        <div className="flex items-center gap-2">
+          <StatusBadge status={campaign.status} size="md" />
+          <Link
+            href={`/dashboard/campaigns/${id}/edit`}
+            className="p-2 ml-2 rounded-lg border border-border text-muted-foreground hover:bg-muted transition-colors"
+            title="Edit Campaign"
+          >
+            <Pencil className="w-4 h-4" />
+          </Link>
+          <button
+            onClick={handleDeleteCampaign}
+            disabled={deleteCampaign.isPending}
+            className="p-2 rounded-lg border border-red-500/20 text-red-500 hover:bg-red-500/10 transition-colors"
+            title="Hapus Campaign"
+          >
+            {deleteCampaign.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+          </button>
+        </div>
       </div>
 
       {/* Stats */}
@@ -141,6 +189,17 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
                 </button>
               ))}
             </div>
+            
+            <p className="text-sm text-muted-foreground mb-4">Urutkan kontak berdasarkan:</p>
+            <select
+              value={selectedSortBy}
+              onChange={(e) => setSelectedSortBy(e.target.value as any)}
+              className="w-full px-4 py-3 mb-6 bg-muted/50 border border-border rounded-xl text-sm input-focus appearance-none"
+            >
+              <option value="oldest_uncontacted">Paling Lama Tidak Dihubungi (Prioritas)</option>
+              <option value="newest">Kontak Terbaru Masuk</option>
+              <option value="random">Acak (Random)</option>
+            </select>
             <div className="flex gap-3">
               <button
                 onClick={() => setShowBatchModal(false)}
@@ -189,6 +248,14 @@ export default function CampaignDetailPage({ params }: { params: Promise<{ id: s
               </div>
               <div className="flex items-center gap-3">
                 <StatusBadge status={batch.status} />
+                <button
+                  onClick={(e) => handleDeleteBatch(e, batch.id, batch.size)}
+                  className="p-1.5 rounded-lg text-red-500 hover:bg-red-500/10 transition-colors"
+                  title="Hapus Batch"
+                  disabled={deleteBatch.isPending}
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
                 <ChevronRight className="w-4 h-4 text-muted-foreground group-hover:text-purple-500 transition-colors" />
               </div>
             </Link>

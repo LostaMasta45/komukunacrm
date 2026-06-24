@@ -6,7 +6,7 @@ import {
   ArrowLeft, Copy, Check, MessageCircle,
   SkipForward, CheckCircle2, Loader2
 } from 'lucide-react';
-import { useBatchContacts, useUpdateBatchContact } from '@/lib/hooks/use-campaigns';
+import { useBatchContacts, useUpdateBatchContact, useBulkUpdateBatchContacts, useCampaign } from '@/lib/hooks/use-campaigns';
 import { StatusBadge } from '@/components/common/status-badge';
 import { formatPhoneDisplay } from '@/lib/utils/phone';
 import { generateWALink, copyToClipboard } from '@/lib/utils/wa-link';
@@ -23,13 +23,30 @@ export default function BatchFollowUpPage({
   params: Promise<{ id: string; batchId: string }>;
 }) {
   const { id: campaignId, batchId } = use(params);
+  const { data: campaign } = useCampaign(campaignId);
   const { data: batchContacts, isLoading } = useBatchContacts(batchId);
   const updateBatchContact = useUpdateBatchContact();
+  const bulkUpdateBatchContacts = useBulkUpdateBatchContacts();
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [showResponseModal, setShowResponseModal] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
+  const toggleSelection = (id: string) => {
+    const newSet = new Set(selectedIds);
+    if (newSet.has(id)) newSet.delete(id);
+    else newSet.add(id);
+    setSelectedIds(newSet);
+  };
+
+  const handleSelectFirstN = (n: number) => {
+    const pendingContacts = batchContacts?.filter(bc => bc.status === 'pending') || [];
+    const idsToSelect = pendingContacts.slice(0, n).map(bc => bc.id);
+    setSelectedIds(new Set(idsToSelect));
+  };
 
   const handleCopyLink = async (bcId: string, contactName: string, phone: string) => {
-    const message = generateMessage(DEFAULT_TEMPLATE, { nama: contactName });
+    const templateContent = campaign?.template?.content || DEFAULT_TEMPLATE;
+    const message = generateMessage(templateContent, { nama: contactName });
     const link = generateWALink(phone, message);
     const success = await copyToClipboard(link);
 
@@ -72,6 +89,47 @@ export default function BatchFollowUpPage({
     toast.info('Kontak dilewati');
   };
 
+  const handleCopyBulk = async () => {
+    if (selectedIds.size === 0) return;
+
+    const templateContent = campaign?.template?.content || DEFAULT_TEMPLATE;
+    const selectedContacts = batchContacts?.filter(bc => selectedIds.has(bc.id)) || [];
+    
+    // Generate text for clipboard
+    let clipboardText = 'Daftar Follow-up:\n\n';
+    const updatesList = [];
+
+    for (let i = 0; i < selectedContacts.length; i++) {
+      const bc = selectedContacts[i];
+      if (!bc.contact) continue;
+      
+      const message = generateMessage(templateContent, { nama: bc.contact.full_name });
+      const link = generateWALink(bc.contact.phone, message);
+      
+      clipboardText += `${i + 1}. ${bc.contact.full_name} - ${bc.contact.phone}\n${link}\n\n`;
+      
+      updatesList.push({
+        id: bc.id,
+        contact_id: bc.contact.id,
+        status: 'processing',
+        message_text: message,
+        wa_link: link,
+        copied_at: new Date().toISOString(),
+      });
+    }
+
+    const success = await copyToClipboard(clipboardText);
+    if (success) {
+      await bulkUpdateBatchContacts.mutateAsync(updatesList);
+      toast.success(`${selectedContacts.length} kontak disalin!`, { 
+        description: 'Silakan kirim daftar ini ke nomor pribadi Anda.' 
+      });
+      setSelectedIds(new Set());
+    } else {
+      toast.error('Gagal menyalin ke clipboard');
+    }
+  };
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -80,9 +138,9 @@ export default function BatchFollowUpPage({
     );
   }
 
-  const completed = batchContacts?.filter((bc) => bc.status === 'completed').length || 0;
+  const processed = batchContacts?.filter((bc) => bc.status !== 'pending').length || 0;
   const total = batchContacts?.length || 0;
-  const progress = total > 0 ? Math.round((completed / total) * 100) : 0;
+  const progress = total > 0 ? Math.round((processed / total) * 100) : 0;
 
   return (
     <div className="space-y-6">
@@ -93,7 +151,7 @@ export default function BatchFollowUpPage({
         </Link>
         <div>
           <h1 className="text-2xl font-bold text-foreground">Follow-Up Batch</h1>
-          <p className="text-sm text-muted-foreground">{completed}/{total} selesai</p>
+          <p className="text-sm text-muted-foreground">{processed}/{total} diproses</p>
         </div>
       </div>
 
@@ -111,6 +169,44 @@ export default function BatchFollowUpPage({
         </div>
       </div>
 
+      {/* Bulk Actions */}
+      <div className="flex items-center justify-between bg-muted/30 p-3 rounded-xl border border-border">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => handleSelectFirstN(10)}
+            className="px-3 py-1.5 text-xs font-medium bg-background border border-border rounded-lg hover:bg-muted transition-colors"
+          >
+            Pilih 10 Pending
+          </button>
+          <button
+            onClick={() => handleSelectFirstN(batchContacts?.filter(bc => bc.status === 'pending').length || 0)}
+            className="px-3 py-1.5 text-xs font-medium bg-background border border-border rounded-lg hover:bg-muted transition-colors"
+          >
+            Pilih Semua Pending
+          </button>
+          {selectedIds.size > 0 && (
+            <button
+              onClick={() => setSelectedIds(new Set())}
+              className="px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+            >
+              Batal
+            </button>
+          )}
+        </div>
+        <button
+          onClick={handleCopyBulk}
+          disabled={selectedIds.size === 0 || bulkUpdateBatchContacts.isPending}
+          className="flex items-center gap-2 px-4 py-2 gradient-primary text-white rounded-xl text-sm font-medium disabled:opacity-50 hover:opacity-90 transition-opacity"
+        >
+          {bulkUpdateBatchContacts.isPending ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <Copy className="w-4 h-4" />
+          )}
+          Salin {selectedIds.size > 0 ? selectedIds.size : ''} Terpilih
+        </button>
+      </div>
+
       {/* Contact cards */}
       <div className="space-y-3">
         {batchContacts?.map((bc) => {
@@ -118,14 +214,20 @@ export default function BatchFollowUpPage({
           if (!contact) return null;
 
           return (
-            <div key={bc.id} className="glass-card rounded-xl p-4 animate-slide-up">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
+            <div key={bc.id} className="glass-card rounded-xl p-4 animate-slide-up flex items-center gap-4">
+              <input
+                type="checkbox"
+                checked={selectedIds.has(bc.id)}
+                onChange={() => toggleSelection(bc.id)}
+                className="w-5 h-5 rounded border-border text-purple-600 focus:ring-purple-500 bg-muted shrink-0"
+              />
+              <div className="flex-1 flex items-center justify-between min-w-0">
+                <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 rounded-full gradient-primary flex items-center justify-center text-white text-sm font-bold shrink-0">
                     {contact.full_name.charAt(0).toUpperCase()}
                   </div>
-                  <div>
-                    <p className="font-medium text-foreground">{contact.full_name}</p>
+                  <div className="truncate">
+                    <p className="font-medium text-foreground truncate">{contact.full_name}</p>
                     <p className="text-xs text-muted-foreground font-mono">
                       {formatPhoneDisplay(contact.phone)}
                     </p>
@@ -160,6 +262,17 @@ export default function BatchFollowUpPage({
 
                   {bc.status === 'processing' && (
                     <>
+                      <button
+                        onClick={() => handleCopyLink(bc.id, contact.full_name, contact.phone)}
+                        className="flex items-center gap-1.5 px-3 py-2 bg-muted text-foreground rounded-lg text-xs font-medium hover:bg-muted/80 transition-colors border border-border"
+                        title="Salin Ulang"
+                      >
+                        {copiedId === bc.id ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-500" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                      </button>
                       <a
                         href={bc.wa_link || generateWALink(contact.phone, bc.message_text || '')}
                         target="_blank"
